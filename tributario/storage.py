@@ -18,7 +18,8 @@ class SupabaseStorage(Storage):
             raise ImproperlyConfigured('Configura las credenciales privadas de Supabase Storage.')
 
     def _object_url(self, name):
-        return f'{self.base_url}/storage/v1/object/{self.bucket}/{quote(name, safe="/")}'
+        name = quote(name.replace('\\', '/'), safe='/')  # En Windows Django usa '\' en nombres alternativos
+        return f'{self.base_url}/storage/v1/object/{self.bucket}/{name}'
 
     def _request(self, method, name, data=None, content_type=None):
         headers = {'apikey': self.api_key}
@@ -65,7 +66,8 @@ class SupabaseStorage(Storage):
 
     def exists(self, name):
         # HEAD no devuelve cuerpo, por lo que no permite distinguir "no existe" de un 400 real.
-        info_url = f'{self.base_url}/storage/v1/object/info/{self.bucket}/{quote(name, safe="/")}'
+        safe_name = quote(name.replace('\\', '/'), safe='/')
+        info_url = f'{self.base_url}/storage/v1/object/info/{self.bucket}/{safe_name}'
         headers = {'apikey': self.api_key}
         if self.use_bearer_auth:
             headers['Authorization'] = f'Bearer {self.api_key}'

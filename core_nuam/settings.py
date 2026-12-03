@@ -317,3 +317,21 @@ if not DEBUG:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
 
+
+
+# Logging: con DEBUG=False Django no escribe los tracebacks de errores 500 en consola,
+# por lo que no aparecían en los Runtime Logs de Vercel. Se envían a stdout.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'simple': {'format': '%(levelname)s %(name)s: %(message)s'},
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'stream': sys.stdout, 'formatter': 'simple'},
+    },
+    'loggers': {
+        'django.request': {'handlers': ['console'], 'level': 'ERROR', 'propagate': False},
+        'tributario': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+    },
+}
