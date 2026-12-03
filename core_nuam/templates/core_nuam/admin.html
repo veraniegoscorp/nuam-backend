@@ -5,43 +5,82 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NUAM · Panel administrativo</title>
   <style>
-    :root { font-family: Inter, system-ui, -apple-system, sans-serif; color: #162033; background: #f4f7fb; }
+    :root { font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: #162033; background: #f4f7fb; -webkit-text-size-adjust: 100%; }
     * { box-sizing: border-box; }
-    body { margin: 0; }
-    header { height: 72px; padding: 0 32px; display: flex; align-items: center; justify-content: space-between; background: #fff; border-bottom: 1px solid #e4e9f2; }
+    body { margin: 0; line-height: 1.5; }
+    :focus-visible { outline: 2px solid #3157d5; outline-offset: 2px; }
+    header { position: sticky; top: 0; z-index: 10; min-height: 64px; padding: 0 32px; display: flex; align-items: center; justify-content: space-between; background: #fff; border-bottom: 1px solid #e4e9f2; }
     .brand { color: #3157d5; font-weight: 900; letter-spacing: .08em; }
-    .logout { border: 0; background: transparent; color: #475569; cursor: pointer; font-weight: 700; }
-    main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 48px; }
-    h1 { margin: 0 0 8px; font-size: 30px; }
+    .logout { min-height: 40px; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #475569; cursor: pointer; font: inherit; font-weight: 700; }
+    .logout:hover { background: #f1f5f9; color: #162033; }
+    main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 56px; }
+    h1 { margin: 0 0 8px; font-size: clamp(24px, 4vw, 30px); line-height: 1.2; }
     .subtitle { color: #667085; margin: 0 0 24px; }
     .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 24px; }
     .stat, .panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; }
-    .stat { padding: 18px; }
-    .stat strong { display: block; font-size: 28px; margin-top: 6px; }
+    .panel { margin-bottom: 20px; }
+    .stat { padding: 18px; color: #475569; font-size: 14px; font-weight: 600; }
+    .stat strong { display: block; margin-top: 6px; color: #162033; font-size: 28px; line-height: 1.1; }
     .panel { overflow: hidden; }
     .panel h2 { margin: 0; padding: 18px 20px; border-bottom: 1px solid #e8edf4; font-size: 18px; }
     table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: 14px 16px; border-bottom: 1px solid #edf1f6; }
-    th { color: #64748b; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+    th, td { text-align: left; padding: 14px 16px; border-bottom: 1px solid #edf1f6; vertical-align: middle; }
+    th { color: #64748b; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; background: #fafbfd; }
+    tbody tr:hover td { background: #fafcff; }
     tr:last-child td { border-bottom: 0; }
-    select { height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; padding: 0 8px; }
-    .check { display: inline-flex; align-items: center; gap: 6px; }
-    .save { height: 38px; border: 0; border-radius: 8px; background: #3157d5; color: #fff; padding: 0 14px; font-weight: 800; cursor: pointer; }
+    td.user-name { font-weight: 700; overflow-wrap: anywhere; }
+    td.user-email { overflow-wrap: anywhere; }
+    select { height: 38px; max-width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; padding: 0 8px; font: inherit; font-size: 14px; }
+    .check { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; cursor: pointer; }
+    .check input { width: 18px; height: 18px; margin: 0; accent-color: #3157d5; }
+    .save { min-height: 38px; border: 0; border-radius: 8px; background: #3157d5; color: #fff; padding: 0 14px; font: inherit; font-weight: 800; cursor: pointer; transition: background .15s ease; }
+    .save:hover { background: #2747b3; }
     .create-grid { display: grid; grid-template-columns: 1.4fr 1.4fr 1fr 1fr auto; gap: 10px; padding: 16px 20px; align-items: end; }
     .create-grid label { display: grid; gap: 6px; color: #475569; font-size: 13px; font-weight: 700; }
-    .create-grid input, .create-grid select { width: 100%; height: 40px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 10px; background: #fff; }
-    .notice { margin: 14px 20px; padding: 12px 14px; border-radius: 8px; background: #eff6ff; color: #1e40af; }
-    .password { margin: 0 20px 16px; padding: 12px 14px; border: 1px solid #86efac; border-radius: 8px; background: #f0fdf4; color: #166534; }
+    .create-grid input, .create-grid select { width: 100%; min-width: 0; height: 40px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 10px; background: #fff; font: inherit; font-size: 14px; font-weight: 400; color: #162033; }
+    .create-grid .save { height: 40px; }
+    .notice { margin: 0 0 16px; padding: 12px 14px; border-radius: 8px; background: #eff6ff; color: #1e40af; }
+    .password { margin: 0 0 16px; padding: 12px 14px; border: 1px solid #86efac; border-radius: 8px; background: #f0fdf4; color: #166534; overflow-wrap: anywhere; }
     .password code { font-size: 16px; user-select: all; }
     .active { color: #15803d; font-weight: 800; }
     .inactive { color: #b42318; font-weight: 800; }
+    .empty { text-align: center; color: #667085; }
+    .row-form { display: none; }
+
+    @media (max-width: 1024px) {
+      .create-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .create-grid .save { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 900px) {
+      /* La tabla pasa a tarjetas: sin scroll horizontal. */
+      table, tbody, tr, td { display: block; width: 100%; }
+      thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      tbody tr { padding: 14px 16px; border-bottom: 1px solid #edf1f6; }
+      tbody tr:last-child { border-bottom: 0; }
+      tbody tr:hover td { background: transparent; }
+      td { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 0; text-align: right; }
+      td[data-label]::before { content: attr(data-label); flex: none; color: #64748b; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; text-align: left; }
+      td.user-name { font-size: 16px; }
+      td select { height: 44px; font-size: 16px; }
+      td .save { width: 100%; min-height: 44px; }
+      td.actions { padding-top: 10px; }
+      td.empty { display: block; text-align: center; }
+    }
+
     @media (max-width: 760px) {
-      header { padding: 0 18px; }
-      main { padding: 24px 14px; }
-      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .create-grid { grid-template-columns: 1fr; }
-      .panel { overflow-x: auto; }
-      table { min-width: 760px; }
+      header { padding: 0 16px; }
+      main { padding: 20px 14px 40px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .stat { padding: 14px; }
+      .stat strong { font-size: 24px; }
+      .create-grid { grid-template-columns: 1fr; padding: 16px; }
+      .create-grid input, .create-grid select { height: 44px; font-size: 16px; }
+      .create-grid .save { height: 44px; }
+    }
+
+    @media (max-width: 380px) {
+      .stats { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -59,17 +98,17 @@
       <div class="stat">Aprobaciones pendientes<strong>{{ stats.approvals }}</strong></div>
       <div class="stat">Eventos auditados<strong>{{ stats.audit }}</strong></div>
     </section>
-    {% if message %}<div class="notice">{{ message }}</div>{% endif %}
+    {% if message %}<div class="notice" role="status">{{ message }}</div>{% endif %}
     {% if temporary_password %}
-    <div class="password">Contraseña temporal — cópiela ahora: <code>{{ temporary_password }}</code></div>
+    <div class="password" role="status">Contraseña temporal — cópiela ahora: <code>{{ temporary_password }}</code></div>
     {% endif %}
     <section class="panel">
       <h2>Crear usuario</h2>
       <form method="post" class="create-grid">
         {% csrf_token %}
         <input type="hidden" name="action" value="create">
-        <label>Nombre completo<input name="full_name" maxlength="150" required></label>
-        <label>Correo<input name="email" type="email" maxlength="254" required></label>
+        <label>Nombre completo<input name="full_name" maxlength="150" autocomplete="off" required></label>
+        <label>Correo<input name="email" type="email" maxlength="254" autocomplete="off" required></label>
         <label>Rol
           <select name="role">
             {% for value, label in role_choices %}
@@ -94,30 +133,33 @@
         <tbody>
           {% for target in users %}
           <tr>
-            <td>{{ target.username }}</td>
-            <td>{{ target.email|default:"Sin correo" }}</td>
-            <td>
-              <form method="post">
+            <td class="user-name" data-label="Usuario">
+              {# El formulario vive aquí; los controles de la fila se asocian con el atributo form="". #}
+              <form id="user-form-{{ target.id }}" class="row-form" method="post">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="update">
                 <input type="hidden" name="user_id" value="{{ target.id }}">
-                <select name="role" aria-label="Rol de {{ target.username }}">
-                  {% for value, label in role_choices %}
-                  <option value="{{ value }}"{% if target.profile.role == value %} selected{% endif %}>{{ label }}</option>
-                  {% endfor %}
-                </select>
-            </td>
-            <td>
-              <label class="check"><input type="checkbox" name="is_active"{% if target.is_active %} checked{% endif %}> Activa</label>
-            </td>
-            <td>
-              <label class="check"><input type="checkbox" name="is_2fa_enabled"{% if target.profile.is_2fa_enabled %} checked{% endif %}> Exigido</label>
-            </td>
-            <td><button class="save" type="submit">Guardar</button></td>
               </form>
+              {{ target.username }}
+            </td>
+            <td class="user-email" data-label="Correo">{{ target.email|default:"Sin correo" }}</td>
+            <td data-label="Rol">
+              <select name="role" form="user-form-{{ target.id }}" aria-label="Rol de {{ target.username }}">
+                {% for value, label in role_choices %}
+                <option value="{{ value }}"{% if target.profile.role == value %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td data-label="Estado">
+              <label class="check"><input type="checkbox" name="is_active" form="user-form-{{ target.id }}"{% if target.is_active %} checked{% endif %}> Activa</label>
+            </td>
+            <td data-label="2FA">
+              <label class="check"><input type="checkbox" name="is_2fa_enabled" form="user-form-{{ target.id }}"{% if target.profile.is_2fa_enabled %} checked{% endif %}> Exigido</label>
+            </td>
+            <td class="actions"><button class="save" type="submit" form="user-form-{{ target.id }}">Guardar</button></td>
           </tr>
           {% empty %}
-          <tr><td colspan="5">No hay usuarios registrados.</td></tr>
+          <tr><td class="empty" colspan="6">No hay usuarios registrados.</td></tr>
           {% endfor %}
         </tbody>
       </table>
