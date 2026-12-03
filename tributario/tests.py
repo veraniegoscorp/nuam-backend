@@ -734,6 +734,63 @@ class FunctionalUseCasesTests(TestCase):
         )
         self.assertEqual(conflict_res.status_code, 409)
 
+    def test_cu4_create_update_and_bulk_upload_sync_approvals_inbox(self):
+        self.client.force_authenticate(self.operator)
+        created = self.client.post('/api/v1/tax-records/', {
+            'folio': 'CU4-SYNC-1',
+            'rut': '76.543.210-3',
+            'company_name': 'Sincronización S.A.',
+            'year': 2025,
+            'doc_type': 'Certificado tributario',
+            'amount': '100000.00',
+            'document_file': SimpleUploadedFile('sync.pdf', b'%PDF-1.4\nsync', content_type='application/pdf'),
+        }, format='multipart')
+        self.assertEqual(created.status_code, 201)
+        rec_id = created.data['id']
+
+        self.client.force_authenticate(self.supervisor)
+        inbox = self.client.get('/api/v1/approvals/', {'status': 'Pendiente'})
+        self.assertEqual(inbox.status_code, 200)
+        pending = [item for item in inbox.data if item['tax_record'] == rec_id]
+        self.assertEqual(len(pending), 1)
+
+        resolved = self.client.post(
+            f"/api/v1/approvals/{pending[0]['id']}/resolve/",
+            {'action': 'approve', 'comment': 'Validado inicialmente'},
+            format='json',
+        )
+        self.assertEqual(resolved.status_code, 200)
+        self.assertEqual(TaxRecord.objects.get(pk=rec_id).status, 'Validado')
+
+        self.client.force_authenticate(self.operator)
+        updated = self.client.patch(
+            f'/api/v1/tax-records/{rec_id}/',
+            {'notes': 'Ajuste posterior a validación'},
+            format='multipart',
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.data['status'], 'Pendiente de aprobación')
+
+        self.client.force_authenticate(self.supervisor)
+        reopened = self.client.get('/api/v1/approvals/', {'status': 'Pendiente'})
+        pending_after_edit = [item for item in reopened.data if item['tax_record'] == rec_id]
+        self.assertEqual(len(pending_after_edit), 1)
+        self.assertNotEqual(pending_after_edit[0]['id'], pending[0]['id'])
+
+        csv_data = (
+            b'folio,rut,company_name,year,doc_type,amount,origin\n'
+            b'CU4-BULK-1,96.832.450-0,Empresa Lote S.A.,2025,Certificado tributario,50000,SII\n'
+        )
+        val_res = self.client.post(
+            '/api/v1/bulk-upload/validate/',
+            {'file': SimpleUploadedFile('cu4_lote.csv', csv_data, content_type='text/csv')},
+            format='multipart',
+        )
+        conf_res = self.client.post('/api/v1/bulk-upload/confirm/', {'job_id': val_res.data['batch_id']}, format='json')
+        self.assertEqual(conf_res.status_code, 200)
+        bulk_rec = TaxRecord.objects.get(folio='CU4-BULK-1')
+        self.assertTrue(ApprovalRequest.objects.filter(tax_record=bulk_rec, status='Pendiente').exists())
+
     def test_cu6_new_account_mandates_2fa_and_one_time_temp_password(self):
         self.client.force_authenticate(self.admin)
         created = self.client.post('/api/v1/admin/users/', {

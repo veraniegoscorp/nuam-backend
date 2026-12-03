@@ -70,6 +70,35 @@ def log_action(request, action, result, tax_record=None):
     )
 
 
+def ensure_pending_approval(record, user, reason):
+    """Mantiene una solicitud pendiente en la bandeja cada vez que se crea o modifica un expediente."""
+    applicant_name = (user.get_full_name() or user.get_username() or 'Usuario nuam')[:100]
+    origin = record.origin or 'Bolsa de Santiago'
+    pending = ApprovalRequest.objects.filter(tax_record=record, status='Pendiente').first()
+    if pending:
+        pending.applicant_name = applicant_name
+        pending.origin = origin
+        pending.reason = reason
+        pending.save(update_fields=['applicant_name', 'origin', 'reason'])
+        return pending
+
+    base_code = f'SOL-{record.year}-{record.pk:04d}'
+    code = base_code
+    suffix = 2
+    while ApprovalRequest.objects.filter(code=code).exists():
+        code = f'{base_code}-{suffix}'
+        suffix += 1
+    return ApprovalRequest.objects.create(
+        code=code,
+        tax_record=record,
+        applicant_name=applicant_name,
+        origin=origin,
+        reason=reason,
+        status='Pendiente',
+        priority='Alta',
+    )
+
+
 def read_verified_document(record):
     """Lee el PDF una sola vez y valida su SHA-256 sobre esos mismos bytes.
 
@@ -446,11 +475,21 @@ class TaxRecordViewSet(viewsets.ModelViewSet):
         return response
 
     def perform_create(self, serializer):
-        record = serializer.save()
+        record = serializer.save(status='Pendiente de aprobación')
+        ensure_pending_approval(
+            record,
+            self.request.user,
+            f'Alta de expediente {record.folio} pendiente de validación ante el SII.',
+        )
         log_action(self.request, f'Creación de expediente {record.folio}', 'Registro creado', record)
 
     def perform_update(self, serializer):
-        record = serializer.save()
+        record = serializer.save(status='Pendiente de aprobación')
+        ensure_pending_approval(
+            record,
+            self.request.user,
+            f'Modificación de metadatos del expediente {record.folio} pendiente de revalidación.',
+        )
         log_action(self.request, f'Modificación de expediente {record.folio}', 'Registro actualizado', record)
 
     def get_queryset(self):
@@ -576,7 +615,10 @@ class TaxRecordViewSet(viewsets.ModelViewSet):
             action__startswith='Descarga de expediente',
             timestamp__gte=first_of_month,
         ).count()
-        pending_approvals = ApprovalRequest.objects.filter(status='Pendiente').count()
+        pending_approvals = ApprovalRequest.objects.filter(
+            status='Pendiente',
+            tax_record__is_deleted=False,
+        ).count()
 
         return Response({
             'total_records': total,
@@ -597,7 +639,7 @@ class ApprovalRequestViewSet(viewsets.ModelViewSet):
     permission_classes = [ApprovalPermissions]
 
     def get_queryset(self):
-        qs = ApprovalRequest.objects.all()
+        qs = ApprovalRequest.objects.filter(tax_record__is_deleted=False)
         status_param = self.request.query_params.get('status')
         if status_param and status_param != 'Todas':
             qs = qs.filter(status__iexact=status_param)
@@ -682,7 +724,7 @@ class BulkUploadView(APIView):
                     # El folio es unico a nivel de BD, incluso para borrados logicos.
                     if TaxRecord.objects.filter(folio=row['folio']).exists():
                         continue
-                    TaxRecord.objects.create(
+                    record = TaxRecord.objects.create(
                         folio=row['folio'],
                         rut=row['rut'],
                         company_name=row['company_name'],
@@ -692,6 +734,11 @@ class BulkUploadView(APIView):
                         origin=row['origin'],
                         country='Chile',
                         status='Pendiente de aprobación',
+                    )
+                    ensure_pending_approval(
+                        record,
+                        request.user,
+                        f'Carga masiva ({job.filename}) del expediente {record.folio} pendiente de validación.',
                     )
                     created += 1
                 job.valid_rows = created
