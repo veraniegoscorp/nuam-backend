@@ -42,19 +42,38 @@ class SupabaseStorage(Storage):
         self._request('POST', name, data=data, content_type=content_type)
         return name
 
+    @staticmethod
+    def _is_not_found(error):
+        # Supabase Storage responde HTTP 400 con {"statusCode": "404", "error": "not_found"}
+        # para objetos inexistentes, así que el código HTTP por sí solo no basta.
+        if error.code == 404:
+            return True
+        if error.code == 400:
+            try:
+                body = error.read().decode('utf-8', 'replace')
+            except Exception:
+                return False
+            return 'not_found' in body or 'NoSuchKey' in body
+        return False
+
     def delete(self, name):
         try:
             self._request('DELETE', name)
         except HTTPError as error:
-            if error.code != 404:
+            if not self._is_not_found(error):
                 raise
 
     def exists(self, name):
+        # HEAD no devuelve cuerpo, por lo que no permite distinguir "no existe" de un 400 real.
+        info_url = f'{self.base_url}/storage/v1/object/info/{self.bucket}/{quote(name, safe="/")}'
+        headers = {'apikey': self.api_key}
+        if self.use_bearer_auth:
+            headers['Authorization'] = f'Bearer {self.api_key}'
         try:
-            self._request('HEAD', name)
-            return True
+            with urlopen(Request(info_url, headers=headers, method='GET'), timeout=30):
+                return True
         except HTTPError as error:
-            if error.code == 404:
+            if self._is_not_found(error):
                 return False
             raise
 
